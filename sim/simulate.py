@@ -130,3 +130,38 @@ def simulate_ratio_experiment(
         metrics=["value_sum", "sessions"],
     )
     return data, session_df
+
+
+def simulate_segmented_experiment(
+    n: int = 10_000,
+    effect_by_level: dict[str, float] | None = None,
+    seed: int | None = None,
+) -> ExperimentData:
+    """Two-arm experiment whose treatment effect differs by segment.
+
+    Units fall into the levels of one segment column, "segment", with equal
+    probability. Treated units in level L get `effect_by_level[L]` added to
+    Y, so the true effect is known per level. Everything else is as in
+    simulate_experiment with true_effect = 0.
+    """
+    effect_by_level = effect_by_level or {"a": 0.0, "b": 0.0}
+    base = simulate_experiment(n=n, true_effect=0.0, seed=seed)
+    rng = np.random.default_rng(None if seed is None else seed + 1)
+    levels = list(effect_by_level)
+    segment = rng.choice(levels, size=n)
+
+    df = base.df.copy()
+    df["segment"] = segment
+    treated = df["arm"] == "treatment"
+    df.loc[treated, "y"] += df.loc[treated, "segment"].map(effect_by_level)
+    return ExperimentData(
+        name="simulated_segmented",
+        level="user",
+        df=df,
+        arm_col="arm",
+        control_arm=base.control_arm,
+        intended_allocation=base.intended_allocation,
+        metrics=["y"],
+        covariates=["x"],
+        segments=["segment"],
+    )

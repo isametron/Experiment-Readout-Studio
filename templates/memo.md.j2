@@ -1,3 +1,104 @@
-# Experiment readout memo
+# Experiment readout: {{ r.experiment | title }}
 
-Template filled by readout/memo.py. Placeholders to be added.
+**Question.** {{ r.spec.question or "No business question recorded." }}
+
+**Decision rule, fixed before reading results.** Primary metric `{{ r.spec.primary_metric }}`, two-sided alpha {{ r.spec.alpha }}, minimum worthwhile lift {{ r.spec.min_practical_lift | pct }}.
+{% if r.spec.guardrails %}
+Guardrails: {% for m, g in r.spec.guardrails.items() %}`{{ m }}` must not drop by more than {{ (g.margin | pct(0))[1:] if g.margin_type == "relative" else g.margin }}{{ "" if g.margin_type == "relative" else " (absolute)" }}{{ ", " if not loop.last }}{% endfor %}.
+{% endif %}
+
+## Decision
+
+{% for arm, d in r.decisions.items() %}
+### {{ arm }} vs {{ r.control_arm }}: **{{ d.label }}**
+
+{% for reason in d.reasons %}
+- {{ reason }}
+{% endfor %}
+
+{% endfor %}
+## Evidence
+
+### 1. Sample ratio check
+{{ "Passed" if r.srm.passed else "**FAILED**" }}: chi-square {{ "%.2f" | format(r.srm.chi2) }} on {{ r.srm.dof }} df, p = {{ r.srm.p_value | pval }} (flagged below {{ r.srm.threshold }}).
+
+| Arm | Observed | Expected |
+|---|---:|---:|
+{% for arm, n in r.srm.observed.items() %}
+| {{ arm }} | {{ "{:,}".format(n) }} | {{ "{:,.0f}".format(r.srm.expected[arm]) }} |
+{% endfor %}
+
+### 2. Primary metric: `{{ r.spec.primary_metric }}`
+{% if n_arms > 1 %}
+{{ n_arms }} treatment arms are compared with control. p-values are Holm-adjusted; confidence intervals use the Bonferroni width (alpha / {{ n_arms }}), because Holm has no matching interval.
+{% endif %}
+
+| Arm | Control | Treatment | Lift | CI on lift | p |
+|---|---:|---:|---:|---:|---:|
+{% for arm, e in r.primary.items() %}
+| {{ arm }} | {{ "%.4f" | format(e.control_estimate) }} | {{ "%.4f" | format(e.treatment_estimate) }} | {{ e.rel_lift | pct }} | {{ "%.1f%%" | format(e.ci_level * 100) }}: {{ e.rel_ci[0] | pct }} to {{ e.rel_ci[1] | pct }} | {{ e.p_adjusted | pval }} |
+{% endfor %}
+
+### 3. Variance reduction (CUPED)
+{% if cuped_na %}
+Not applicable: {{ cuped_na }}.
+{% else %}
+Same comparison, adjusted for pre-experiment covariates. The decision above uses the unadjusted estimate; this is a sharper view of the same effect.
+
+| Arm | Covariates | Adjusted lift | CI on lift | Variance removed |
+|---|---|---:|---:|---:|
+{% for arm, c in r.cuped.items() %}
+| {{ arm }} | {{ c.covariates | join(", ") }} | {{ c.adjusted.rel_lift | pct }} | {{ c.adjusted.rel_ci[0] | pct }} to {{ c.adjusted.rel_ci[1] | pct }} | {{ "%.2f%%" | format(c.variance_reduction * 100) }} |
+{% endfor %}
+{% endif %}
+
+### 4. Guardrails
+{% if r.spec.guardrails %}
+One-sided non-inferiority tests: a guardrail passes only if the data rule out a drop larger than its margin.
+
+| Arm | Metric | Change | Worst plausible change | Margin | Status |
+|---|---|---:|---:|---:|---|
+{% for arm, gs in r.guardrails.items() %}
+{% for g in gs %}
+| {{ arm }} | {{ g.metric }} | {{ g.estimate | pct if g.margin_type == "relative" else "%.3f" | format(g.estimate) }} | {{ g.lower_bound | pct if g.margin_type == "relative" else "%.3f" | format(g.lower_bound) }} | {{ (-g.margin) | pct(0) if g.margin_type == "relative" else "%.3f" | format(-g.margin) }} | {{ g.status }} |
+{% endfor %}
+{% endfor %}
+{% else %}
+No guardrail metrics were defined for this experiment.
+{% endif %}
+
+### 5. Segments (exploratory)
+{% if segments_na %}
+Not applicable: {{ segments_na }}.
+{% else %}
+> **Exploratory.** {{ n_segments_tested }} segment levels were analysed, with Benjamini-Hochberg correction (FDR {{ r.spec.alpha }}). Segment results suggest follow-up tests; they never change the decision.
+
+Does the effect differ across segments? Cochran's Q test per dimension on the absolute difference, BH-adjusted across dimensions. Relative lifts can look very different between segments with different baseline rates even when the absolute effect is the same.
+
+| Arm | Dimension | Levels | Q | q (BH) | Effect varies? |
+|---|---|---:|---:|---:|---|
+{% for arm, report in r.segments.items() %}
+{% for h in report.heterogeneity %}
+| {{ arm }} | {{ h.dimension }} | {{ h.n_levels }} | {{ "%.1f" | format(h.q_stat) }} | {{ h.p_adjusted | pval }} | {{ "yes" if h.significant else "no evidence" }} |
+{% endfor %}
+{% endfor %}
+
+{% if varying %}
+Where the effect varies:
+
+{% for arm, h, levels in varying %}
+**{{ arm }}, by {{ h.dimension }}:** {% for s in levels %}{{ s.level }} {{ s.effect.rel_lift | pct }}{{ "; " if not loop.last }}{% endfor %}.
+
+{% endfor %}
+{% else %}
+No dimension shows evidence that the effect differs across its levels.
+{% endif %}
+{% endif %}
+
+## Limitations
+
+- This is a fixed-horizon test: its p-values are valid only when read once, at the planned end. Checking repeatedly and stopping on a good day inflates false positives.
+- Lift intervals use the delta method (a normal approximation), which is accurate at these sample sizes but can be poor below about 1,000 units per arm.
+{% for note in notes %}
+- {{ note }}
+{% endfor %}

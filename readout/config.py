@@ -3,6 +3,25 @@
 ALPHA = 0.05  # two-sided, primary metrics
 SRM_THRESHOLD = 0.001  # SRM is flagged when p < this
 GUARDRAIL_ALPHA = 0.05  # one-sided, non-inferiority
+MIN_SEGMENT_UNITS = 100  # segment levels smaller than this per arm are not tested
+
+# The business question each readout answers, stated before looking at results.
+QUESTION = {
+    "hillstrom": (
+        "Should we send customers the men's or the women's merchandise e-mail, "
+        "instead of no e-mail, to drive site visits in the following two weeks?"
+    ),
+}
+
+# Dataset-specific caveats printed in the memo's limitations section.
+DATASET_NOTES = {
+    "hillstrom": [
+        "Outcomes cover only the two weeks after the e-mail; unsubscribes and e-mail "
+        "fatigue were not measured.",
+        "Data are from 2008 (MineThatData challenge); treat the effect sizes as "
+        "illustrative, not as current benchmarks.",
+    ],
+}
 
 # Primary (decision) metric per dataset. Assumed "higher is better".
 PRIMARY_METRIC = {

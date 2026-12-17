@@ -9,7 +9,8 @@ Order:
   2. Primary metric: every treatment arm vs control, Holm-adjusted
   3. CUPED on the primary metric, if the dataset has covariates
   4. Guardrails for every treatment arm
-  5. Decision per treatment arm
+  5. Segments (exploratory, BH-corrected), which never affect the decision
+  6. Decision per treatment arm
 """
 
 from __future__ import annotations
@@ -27,8 +28,10 @@ from readout.schema import (
     ExperimentData,
     GuardrailResult,
     NotApplicable,
+    SegmentReport,
     SRMResult,
 )
+from readout.segments import segment_report
 from readout.srm import srm_check
 from readout.variance_reduction import cuped_compare
 
@@ -46,16 +49,19 @@ class ReadoutSpec:
     min_practical_lift: float
     guardrails: dict[str, dict] = field(default_factory=dict)
     alpha: float = config.ALPHA
+    question: str = ""
 
 
 @dataclass(frozen=True)
 class Readout:
     experiment: str
+    control_arm: str
     spec: ReadoutSpec
     srm: SRMResult
     primary: dict[str, EffectResult]  # treatment arm -> Holm-adjusted effect
     cuped: dict[str, CupedResult] | NotApplicable
     guardrails: dict[str, list[GuardrailResult]]  # treatment arm -> results
+    segments: dict[str, SegmentReport] | NotApplicable  # treatment arm -> report
     decisions: dict[str, Decision]  # treatment arm -> decision
 
 
@@ -67,6 +73,7 @@ def spec_from_config(name: str) -> ReadoutSpec:
         primary_metric=config.PRIMARY_METRIC[name],
         min_practical_lift=config.MIN_PRACTICAL_LIFT[name],
         guardrails=config.GUARDRAILS.get(name, {}),
+        question=config.QUESTION.get(name, ""),
     )
 
 
@@ -89,11 +96,14 @@ def run_readout(exp: ExperimentData, spec: ReadoutSpec | None = None) -> Readout
         for arm in exp.treatment_arms:
             guardrails[arm].append(guardrail_check(metric, effects[arm], **settings))
 
+    segments = _segments(exp, spec)
     decisions = {
         arm: decide(srm, guardrails[arm], primary[arm], spec.min_practical_lift)
         for arm in exp.treatment_arms
     }
-    return Readout(exp.name, spec, srm, primary, cuped, guardrails, decisions)
+    return Readout(
+        exp.name, exp.control_arm, spec, srm, primary, cuped, guardrails, segments, decisions
+    )
 
 
 def _compare_metric(exp: ExperimentData, metric: str, alpha: float) -> dict[str, EffectResult]:
@@ -120,6 +130,14 @@ def _cuped(exp: ExperimentData, spec: ReadoutSpec) -> dict[str, CupedResult] | N
             n_comparisons=n_comparisons,
         )
         for arm in exp.treatment_arms
+    }
+
+
+def _segments(exp: ExperimentData, spec: ReadoutSpec) -> dict[str, SegmentReport] | NotApplicable:
+    if not exp.segments:
+        return NotApplicable("segments", f"{exp.name} has no segment columns")
+    return {
+        arm: segment_report(exp, spec.primary_metric, arm, spec.alpha) for arm in exp.treatment_arms
     }
 
 

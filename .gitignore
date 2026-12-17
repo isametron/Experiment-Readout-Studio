@@ -12,6 +12,10 @@ exports/*
 research_notes/
 reports/
 
+# Claude instructions: local only, never on GitHub
+CLAUDE.md
+.claude/
+
 # Secrets and local settings
 .env
 .streamlit/secrets.toml

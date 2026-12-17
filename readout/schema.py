@@ -118,6 +118,42 @@ class EffectResult:
 
 
 @dataclass(frozen=True)
+class SegmentResult:
+    """One level of one segment dimension, treatment vs control.
+
+    effect is None when the level was too small to test; note says why.
+    When tested, effect.p_adjusted holds the Benjamini-Hochberg q-value and
+    effect.significant means q < alpha. The CI is unadjusted.
+    """
+
+    dimension: str
+    level: str
+    n_treatment: int
+    n_control: int
+    effect: EffectResult | None
+    note: str = ""
+
+
+@dataclass(frozen=True)
+class HeterogeneityResult:
+    """Does the treatment effect differ across the levels of one dimension?"""
+
+    dimension: str
+    n_levels: int
+    q_stat: float  # Cochran's Q
+    dof: int
+    p_value: float
+    p_adjusted: float  # BH across dimensions
+    significant: bool  # p_adjusted < alpha
+
+
+@dataclass(frozen=True)
+class SegmentReport:
+    levels: list[SegmentResult]  # per level, BH across all levels
+    heterogeneity: list[HeterogeneityResult]  # per dimension, BH across dimensions
+
+
+@dataclass(frozen=True)
 class CupedResult:
     raw: EffectResult
     adjusted: EffectResult
