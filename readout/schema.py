@@ -64,6 +64,35 @@ class ExperimentData:
         return self.df.loc[self.df[self.arm_col] == arm, col].to_numpy(dtype=float)
 
 
+CHECKPOINT_COLUMNS = ("time", "count_c", "count_t", "mean_c", "mean_t", "var_c", "var_t")
+
+
+@dataclass(frozen=True)
+class CheckpointData:
+    """Summary statistics read repeatedly while experiments ran (ASOS format).
+
+    There is no per-user data, so this cannot be an ExperimentData. Each row
+    is one look at one series (an experiment x treatment x metric, named by
+    id_cols) with CUMULATIVE counts, means and per-user variances for
+    control (_c) and treatment (_t). The checkpoint simulator emits the
+    same columns, so the sequential code never knows which source it reads.
+    """
+
+    name: str
+    df: pd.DataFrame
+    id_cols: list[str]
+
+    def __post_init__(self) -> None:
+        missing = [c for c in [*self.id_cols, *CHECKPOINT_COLUMNS] if c not in self.df.columns]
+        if missing:
+            raise ValueError(f"{self.name}: checkpoint columns missing: {missing}")
+
+    def series(self):
+        """Yield (key, rows sorted by time) for each series."""
+        for key, rows in self.df.groupby(self.id_cols, sort=True):
+            yield key, rows.sort_values("time").reset_index(drop=True)
+
+
 @dataclass(frozen=True)
 class NotApplicable:
     """Explicit result for a feature a dataset cannot support."""
@@ -178,6 +207,21 @@ class GuardrailResult:
     @property
     def passed(self) -> bool:
         return self.status == "pass"
+
+
+@dataclass(frozen=True)
+class Sensitivity:
+    """What the test could detect, and how far to trust a win.
+
+    mde_abs / mde_rel: smallest true effect detected with `power`, at the
+    same per-comparison alpha as the primary CI. false_positive_risk maps
+    an assumed prior success rate to the chance a significant win is false.
+    """
+
+    mde_abs: float
+    mde_rel: float
+    power: float
+    false_positive_risk: dict[float, float]
 
 
 @dataclass(frozen=True)

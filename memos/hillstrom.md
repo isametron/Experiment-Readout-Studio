@@ -40,7 +40,18 @@ Passed: chi-square 0.20 on 2 df, p = 0.904 (flagged below 0.001).
 | Mens E-Mail | 0.1062 | 0.1828 | +72.1% | 97.5%: +62.6% to +81.6% | <0.001 |
 | Womens E-Mail | 0.1062 | 0.1514 | +42.6% | 97.5%: +34.4% to +50.8% | <0.001 |
 
-### 3. Variance reduction (CUPED)
+### 3. How much to trust a win
+Sensitivity: the smallest true lift this test would catch 80% of the time, at the same alpha as the intervals above. An inconclusive result only means "no meaningful effect" if this is below the lift that would matter.
+
+| Arm | Detectable lift (MDE) | Absolute | Minimum worthwhile lift |
+|---|---:|---:|---:|
+| Mens E-Mail | +9.8% | 0.0104 | +5.0% |
+| Womens E-Mail | +9.4% | 0.0100 | +5.0% |
+
+False-positive risk: even at p < 0.05, some wins are false, and how many depends on how often tested ideas really work. If 10% of ideas work, about 22% of significant wins are false; if 33% of ideas work, about 6% of significant wins are false. (Kohavi, Deng & Vermeer, 2022.) These figures describe the decision rule: any result that clears p < 0.05. The p-values here are far below that (under 0.001), so the risk for these particular results is much lower.
+
+
+### 4. Variance reduction (CUPED)
 Same comparison, adjusted for pre-experiment covariates. The decision above uses the unadjusted estimate; this is a sharper view of the same effect.
 
 | Arm | Covariates | Adjusted lift | CI on lift | Variance removed |
@@ -48,7 +59,7 @@ Same comparison, adjusted for pre-experiment covariates. The decision above uses
 | Mens E-Mail | history, recency | +72.2% | +62.7% to +81.6% | 0.89% |
 | Womens E-Mail | history, recency | +42.6% | +34.4% to +50.8% | 0.74% |
 
-### 4. Guardrails
+### 5. Guardrails
 One-sided non-inferiority tests: a guardrail passes only if the data rule out a drop larger than its margin.
 
 | Arm | Metric | Change | Worst plausible change | Margin | Status |
@@ -56,7 +67,7 @@ One-sided non-inferiority tests: a guardrail passes only if the data rule out a 
 | Mens E-Mail | spend | +117.9% | +64.6% | -10% | pass |
 | Womens E-Mail | spend | +65.0% | +23.0% | -10% | pass |
 
-### 5. Segments (exploratory)
+### 6. Segments (exploratory)
 > **Exploratory.** 30 segment levels were analysed, with Benjamini-Hochberg correction (FDR 0.05). Segment results suggest follow-up tests; they never change the decision.
 
 Does the effect differ across segments? Cochran's Q test per dimension on the absolute difference, BH-adjusted across dimensions. Relative lifts can look very different between segments with different baseline rates even when the absolute effect is the same.
@@ -76,7 +87,7 @@ No dimension shows evidence that the effect differs across its levels.
 
 ## Limitations
 
-- This is a fixed-horizon test: its p-values are valid only when read once, at the planned end. Checking repeatedly and stopping on a good day inflates false positives.
+- This is a fixed-horizon test: its p-values are valid only when read once, at the planned end. Checking repeatedly and stopping on a good day inflates false positives; the ASOS peeking replay (`memos/asos.md`) measures how much on 78 real experiments.
 - Lift intervals use the delta method (a normal approximation), which is accurate at these sample sizes but can be poor below about 1,000 units per arm.
 - Outcomes cover only the two weeks after the e-mail; unsubscribes and e-mail fatigue were not measured.
 - Data are from 2008 (MineThatData challenge); treat the effect sizes as illustrative, not as current benchmarks.

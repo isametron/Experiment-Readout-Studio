@@ -22,6 +22,7 @@ def readout_tables(readout: Readout) -> dict[str, pd.DataFrame]:
         "srm": _srm(readout),
         "segments": _segments(readout),
         "heterogeneity": _heterogeneity(readout),
+        "sensitivity": _sensitivity(readout),
         "not_applicable": _not_applicable(readout),
     }
     for df in tables.values():
@@ -150,6 +151,23 @@ def _heterogeneity(r: Readout) -> pd.DataFrame:
         }
         for arm, report in r.segments.items()
         for h in report.heterogeneity
+    ]
+    return pd.DataFrame(rows)
+
+
+def _sensitivity(r: Readout) -> pd.DataFrame:
+    """One row per arm and assumed prior success rate."""
+    rows = [
+        {
+            "arm": arm,
+            "mde_abs": s.mde_abs,
+            "mde_rel": s.mde_rel,
+            "power": s.power,
+            "prior_success_rate": prior,
+            "false_positive_risk": risk,
+        }
+        for arm, s in r.sensitivity.items()
+        for prior, risk in s.false_positive_risk.items()
     ]
     return pd.DataFrame(rows)
 

@@ -5,6 +5,7 @@ import pytest
 from readout.decision import INCONCLUSIVE, INVALID, SHIP
 from readout.loaders.hillstrom import DEFAULT_PATH, load_hillstrom
 from readout.pipeline import ReadoutSpec, run_readout, spec_from_config
+from readout.power import design_se, mde_from_se
 from readout.schema import ExperimentData, NotApplicable
 from sim.simulate import simulate_experiment
 
@@ -84,3 +85,21 @@ def test_hillstrom_readout_runs_from_config():
     assert readout.srm.passed
     assert set(readout.decisions) == {"Mens E-Mail", "Womens E-Mail"}
     assert all(d.reasons for d in readout.decisions.values())
+
+
+def test_sensitivity_reports_the_design_mde():
+    # sigma 1, n 20,000 split 50/50: SE = sqrt(2 / 10,000), MDE = 2.80 * SE.
+    readout = run_readout(simulate_experiment(n=20_000, rho=0.0, seed=4), SPEC)
+    sens = readout.sensitivity["treatment"]
+    assert sens.mde_abs == pytest.approx(mde_from_se(design_se(1.0, 20_000)), rel=0.03)
+    assert sens.mde_rel == pytest.approx(sens.mde_abs / 10.0, rel=0.01)
+    assert sens.false_positive_risk[0.10] == pytest.approx(0.22, abs=0.005)
+
+
+def test_multi_arm_sensitivity_uses_the_bonferroni_alpha():
+    exp = simulate_experiment(
+        n=30_000, allocation={"control": 1 / 3, "a": 1 / 3, "b": 1 / 3}, rho=0.0, seed=5
+    )
+    readout = run_readout(exp, SPEC)
+    se = readout.primary["a"].abs_se
+    assert readout.sensitivity["a"].mde_abs == pytest.approx(mde_from_se(se, n_comparisons=2))

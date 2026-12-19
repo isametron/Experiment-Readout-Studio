@@ -10,6 +10,9 @@
 | `srm.csv` | dataset Ã— arm | Observed vs expected sample sizes |
 | `segments.csv` | dataset Ã— arm Ã— segment level | Exploratory per-segment lifts (BH q-values) |
 | `heterogeneity.csv` | dataset Ã— arm Ã— dimension | Whether the effect varies by dimension |
+| `sensitivity.csv` | dataset × arm × prior success rate | Detectable lift (MDE) and false-positive risk |
+| `asos_replay.csv` | ASOS series × confirmation setting | When naive peeking, GST and mSPRT would have stopped |
+| `asos_replay_summary.csv` | method × confirmation setting | Calls made, calls not supported at the end, median stop |
 | `not_applicable.csv` | dataset Ã— feature | Features a dataset cannot support, and why |
 
 Every statistic is already computed. Don't build p-values, CIs or lifts as calculated fields: chart the columns as they are.

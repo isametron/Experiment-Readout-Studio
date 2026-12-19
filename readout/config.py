@@ -41,3 +41,8 @@ GUARDRAILS = {
 MIN_PRACTICAL_LIFT = {
     "hillstrom": 0.05,
 }
+
+# Share of tested ideas that truly work, for the false-positive-risk line in
+# the memo. Published rates range from about 8% (Airbnb search) to 33%
+# (Microsoft); Kohavi, Deng & Vermeer (2022).
+PRIOR_SUCCESS_RATES = (0.10, 0.33)

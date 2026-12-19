@@ -10,7 +10,8 @@ Order:
   3. CUPED on the primary metric, if the dataset has covariates
   4. Guardrails for every treatment arm
   5. Segments (exploratory, BH-corrected), which never affect the decision
-  6. Decision per treatment arm
+  6. Sensitivity: the MDE the test had, and the false-positive risk of a win
+  7. Decision per treatment arm
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from readout import config
 from readout.decision import decide
 from readout.guardrails import guardrail_check
 from readout.metrics import compare_all_to_control, mean_summary
+from readout.power import DEFAULT_POWER, false_positive_risk, mde_from_se
 from readout.schema import (
     CupedResult,
     Decision,
@@ -29,6 +31,7 @@ from readout.schema import (
     GuardrailResult,
     NotApplicable,
     SegmentReport,
+    Sensitivity,
     SRMResult,
 )
 from readout.segments import segment_report
@@ -62,6 +65,7 @@ class Readout:
     cuped: dict[str, CupedResult] | NotApplicable
     guardrails: dict[str, list[GuardrailResult]]  # treatment arm -> results
     segments: dict[str, SegmentReport] | NotApplicable  # treatment arm -> report
+    sensitivity: dict[str, Sensitivity]  # treatment arm -> MDE and false-positive risk
     decisions: dict[str, Decision]  # treatment arm -> decision
 
 
@@ -97,12 +101,22 @@ def run_readout(exp: ExperimentData, spec: ReadoutSpec | None = None) -> Readout
             guardrails[arm].append(guardrail_check(metric, effects[arm], **settings))
 
     segments = _segments(exp, spec)
+    sensitivity = {arm: _sensitivity(primary[arm], spec.alpha, len(primary)) for arm in primary}
     decisions = {
         arm: decide(srm, guardrails[arm], primary[arm], spec.min_practical_lift)
         for arm in exp.treatment_arms
     }
     return Readout(
-        exp.name, exp.control_arm, spec, srm, primary, cuped, guardrails, segments, decisions
+        exp.name,
+        exp.control_arm,
+        spec,
+        srm,
+        primary,
+        cuped,
+        guardrails,
+        segments,
+        sensitivity,
+        decisions,
     )
 
 
@@ -131,6 +145,17 @@ def _cuped(exp: ExperimentData, spec: ReadoutSpec) -> dict[str, CupedResult] | N
         )
         for arm in exp.treatment_arms
     }
+
+
+def _sensitivity(effect: EffectResult, alpha: float, n_comparisons: int) -> Sensitivity:
+    """MDE at the test's own standard error and per-comparison alpha.
+
+    This is the design sensitivity of the test that ran, not "post-hoc
+    power" computed from the observed effect (which only restates the p-value).
+    """
+    mde = mde_from_se(effect.abs_se, alpha, DEFAULT_POWER, n_comparisons)
+    risks = {prior: false_positive_risk(prior, alpha) for prior in config.PRIOR_SUCCESS_RATES}
+    return Sensitivity(mde, mde / effect.control_estimate, DEFAULT_POWER, risks)
 
 
 def _segments(exp: ExperimentData, spec: ReadoutSpec) -> dict[str, SegmentReport] | NotApplicable:

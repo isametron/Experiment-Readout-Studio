@@ -39,7 +39,20 @@ Guardrails: {% for m, g in r.spec.guardrails.items() %}`{{ m }}` must not drop b
 | {{ arm }} | {{ "%.4f" | format(e.control_estimate) }} | {{ "%.4f" | format(e.treatment_estimate) }} | {{ e.rel_lift | pct }} | {{ "%.1f%%" | format(e.ci_level * 100) }}: {{ e.rel_ci[0] | pct }} to {{ e.rel_ci[1] | pct }} | {{ e.p_adjusted | pval }} |
 {% endfor %}
 
-### 3. Variance reduction (CUPED)
+### 3. How much to trust a win
+Sensitivity: the smallest true lift this test would catch {{ "%.0f%%" | format(sens_power * 100) }} of the time, at the same alpha as the intervals above. An inconclusive result only means "no meaningful effect" if this is below the lift that would matter.
+
+| Arm | Detectable lift (MDE) | Absolute | Minimum worthwhile lift |
+|---|---:|---:|---:|
+{% for arm, s in r.sensitivity.items() %}
+| {{ arm }} | {{ s.mde_rel | pct }} | {{ "%.4f" | format(s.mde_abs) }} | {{ r.spec.min_practical_lift | pct }} |
+{% endfor %}
+
+False-positive risk: even at p < {{ r.spec.alpha }}, some wins are false, and how many depends on how often tested ideas really work. {% for prior, risk in fpr.items() %}{{ "If" if loop.first else "if" }} {{ "%.0f%%" | format(prior * 100) }} of ideas work, about {{ "%.0f%%" | format(risk * 100) }} of significant wins are false{{ "; " if not loop.last else "." }}{% endfor %} (Kohavi, Deng & Vermeer, 2022.) These figures describe the decision rule: any result that clears p < {{ r.spec.alpha }}.{% if tiny_p %} The p-values here are far below that (under 0.001), so the risk for these particular results is much lower.{% endif %}
+
+
+
+### 4. Variance reduction (CUPED)
 {% if cuped_na %}
 Not applicable: {{ cuped_na }}.
 {% else %}
@@ -52,7 +65,7 @@ Same comparison, adjusted for pre-experiment covariates. The decision above uses
 {% endfor %}
 {% endif %}
 
-### 4. Guardrails
+### 5. Guardrails
 {% if r.spec.guardrails %}
 One-sided non-inferiority tests: a guardrail passes only if the data rule out a drop larger than its margin.
 
@@ -67,7 +80,7 @@ One-sided non-inferiority tests: a guardrail passes only if the data rule out a 
 No guardrail metrics were defined for this experiment.
 {% endif %}
 
-### 5. Segments (exploratory)
+### 6. Segments (exploratory)
 {% if segments_na %}
 Not applicable: {{ segments_na }}.
 {% else %}
@@ -97,7 +110,7 @@ No dimension shows evidence that the effect differs across its levels.
 
 ## Limitations
 
-- This is a fixed-horizon test: its p-values are valid only when read once, at the planned end. Checking repeatedly and stopping on a good day inflates false positives.
+- This is a fixed-horizon test: its p-values are valid only when read once, at the planned end. Checking repeatedly and stopping on a good day inflates false positives; the ASOS peeking replay (`memos/asos.md`) measures how much on 78 real experiments.
 - Lift intervals use the delta method (a normal approximation), which is accurate at these sample sizes but can be poor below about 1,000 units per arm.
 {% for note in notes %}
 - {{ note }}

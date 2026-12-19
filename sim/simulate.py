@@ -165,3 +165,39 @@ def simulate_segmented_experiment(
         covariates=["x"],
         segments=["segment"],
     )
+
+
+def simulate_checkpoints(
+    n_looks: int = 20,
+    users_per_look: int = 500,
+    true_effect: float = 0.0,
+    sigma: float = 1.0,
+    base_mean: float = 10.0,
+    seed: int | None = None,
+) -> pd.DataFrame:
+    """One experiment read at n_looks cumulative checkpoints (ASOS format).
+
+    Each look adds `users_per_look` users to each arm, with outcomes
+    N(base_mean, sigma^2) in control and N(base_mean + true_effect, sigma^2)
+    in treatment. Columns match the common checkpoint format: time,
+    count_c, count_t, mean_c, mean_t, var_c, var_t (cumulative).
+    """
+    rng = np.random.default_rng(seed)
+    shape = (n_looks, users_per_look)
+    control = rng.normal(base_mean, sigma, size=shape)
+    treatment = rng.normal(base_mean + true_effect, sigma, size=shape)
+    return pd.DataFrame(
+        {"time": np.arange(1, n_looks + 1, dtype=float)}
+        | _cumulative_stats(control, "c")
+        | _cumulative_stats(treatment, "t")
+    )
+
+
+def _cumulative_stats(values: np.ndarray, suffix: str) -> dict[str, np.ndarray]:
+    """Cumulative count, mean and sample variance after each look (rows)."""
+    n = np.cumsum(np.full(values.shape[0], values.shape[1]))
+    total = np.cumsum(values.sum(axis=1))
+    total_sq = np.cumsum((values**2).sum(axis=1))
+    mean = total / n
+    var = (total_sq - n * mean**2) / (n - 1)
+    return {f"count_{suffix}": n, f"mean_{suffix}": mean, f"var_{suffix}": var}

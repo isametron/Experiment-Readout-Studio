@@ -1,6 +1,6 @@
 """Download the raw experiment datasets into data/raw/.
 
-Only Hillstrom so far. Files are skipped when already present.
+Files are skipped when already present.
 """
 
 from pathlib import Path
@@ -14,6 +14,8 @@ DATASETS = {
         "http://www.minethatdata.com/"
         "Kevin_Hillstrom_MineThatData_E-MailAnalytics_DataMiningChallenge_2008.03.20.csv"
     ),
+    # ASOS Digital Experiments Dataset (Liu et al., NeurIPS 2021), OSF project 64jsb, ~2.7 MB.
+    "asos.csv": "https://osf.io/download/hq8sc/",
 }
 
 

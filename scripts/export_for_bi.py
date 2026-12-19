@@ -2,11 +2,13 @@
 
 Runs the readout for every dataset whose raw file is present. Each table
 is one CSV with a `dataset` column, so all datasets share one dashboard.
+Also runs the ASOS peeking replay (scripts/replay_asos.py) if ASOS is present.
 """
 
 from pathlib import Path
 
 import pandas as pd
+import replay_asos  # same folder as this script
 
 from readout.loaders import LOADERS, available_datasets
 from readout.memo import render_memo
@@ -37,6 +39,8 @@ def main() -> None:
         path = EXPORT_DIR / f"{table}.csv"
         pd.concat(frames, ignore_index=True).to_csv(path, index=False)
         print(f"exports/{table}.csv")
+
+    replay_asos.main()
 
 
 if __name__ == "__main__":
